@@ -222,6 +222,26 @@ EOF
     command -v update-desktop-database >/dev/null && update-desktop-database -q "$DATA/applications" || true
 }
 
+# PreForm asks at first start whether it may send analytics, diagnostics and model data.
+# Answer "refused" for all three unless the prefix already holds an answer; Help > Help
+# Improve PreForm changes it later.
+refuse_data_collection() {
+    grep -qF 'DataCollectionConsent' "$prefix/user.reg" 2>/dev/null && return 0
+    local reg="$ROOT/cache/consent.reg" kind
+    mkdir -p "$ROOT/cache"
+    {
+        printf 'REGEDIT4\r\n'
+        for kind in Analytics Diagnostics Models; do
+            printf '\r\n[HKEY_CURRENT_USER\\Software\\Formlabs\\PreForm\\DataCollectionConsent\\%s]\r\n' "$kind"
+            printf '"currentConsentStatus"="refused"\r\n"previousConsentStatus"="unknown"\r\n'
+        done
+    } > "$reg"
+    say "Turning off PreForm's data collection (Help > Help Improve PreForm turns it on)"
+    WINEPREFIX="$prefix" GAMEID="$gameid" STORE=none PROTONPATH="${PROTONPATH:-GE-Proton}" \
+        "$umu" reg.exe import "Z:${reg//\//\\}"
+    rm -f "$reg"
+}
+
 install() {
     for cmd in curl tar cmp realpath; do
         command -v "$cmd" >/dev/null || die "$cmd is required"
@@ -249,6 +269,7 @@ install() {
             "$umu" "$setup" /quiet /norestart
         [ -n "$setup_file" ] || rm -f "$setup"
         [ -f "$app_dir/PreFormLauncher.exe" ] || die "the PreForm installer didn't produce $app_dir"
+        refuse_data_collection
     fi
 
     # Qt6Core imports the Windows 10 system icuuc.dll. GE-Proton 11+ ships one (a symlink

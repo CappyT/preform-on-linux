@@ -157,7 +157,7 @@ done
 # ends, and umu waits for it before it starts PreForm again. End them when nothing else of
 # this prefix runs. An update in progress (another updater mode, or msiexec) is left alone.
 compat=\$(realpath -m -- "\$WINEPREFIX")
-idle=() preform=0 busy=0
+idle=() preform=0 busy=0 server=""
 for env in /proc/[0-9]*/environ; do
     # umu passes the resolved prefix path; other users' environ files can't be opened
     grep -qzxF "STEAM_COMPAT_DATA_PATH=\$compat" "\$env" 2>/dev/null || continue
@@ -168,15 +168,19 @@ for env in /proc/[0-9]*/environ; do
         *PreForm.exe*) preform=1 ;;
         *'FormlabsUpdate.exe /c '|*'FormlabsUpdate.exe /broker ') idle+=("\$pid") ;;
         *FormlabsUpdate.exe*|*msiexec.exe*) busy=1 ;;
+        */bin/wineserver*) server=\$(readlink "/proc/\$pid/exe" 2>/dev/null || true) ;;
     esac
 done
 if [ "\$preform" = 0 ] && [ "\$busy" = 0 ] && [ \${#idle[@]} -gt 0 ]; then
     kill "\${idle[@]}" 2>/dev/null || true
 fi
-# With PreForm open, join its session instead of waiting for it to end: PreFormLauncher
-# then hands the files to the open window
+# With PreForm open, join its session instead of waiting for it to end: PreFormLauncher then
+# hands the files to the open window. Only the session's own Proton can join it.
 if [ "\$preform" = 1 ]; then
     export PROTON_VERB="\${PROTON_VERB:-run}"
+    if [ -n "\$server" ]; then
+        export PROTONPATH="\${server%/files/bin/wineserver}"
+    fi
 fi
 
 # Files passed in (e.g. from a file manager) need Windows paths; Z: is the root filesystem

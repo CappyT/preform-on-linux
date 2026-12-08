@@ -1,8 +1,9 @@
 # How the shims work
 
-PreForm (tested: 3.64.1.664 release, 3.65.0.1063 beta) installs fine under Proton, but
-won't start without two shim DLLs. With them it runs, and finds printers on the LAN via
-mDNS. Tested with Proton Hotfix, GE-Proton10-25 and GE-Proton11-9, via umu and Lutris.
+PreForm (tested: 3.64.1.664 and 3.65.2.676 release, 3.65.0.1063 beta) installs fine under
+Proton, but won't start without two shim DLLs. With them it runs, finds printers on the LAN
+via mDNS and connects to them. Tested with Proton Hotfix, GE-Proton10-25, GE-Proton11-9 and
+GE-Proton11-17, via umu and Lutris.
 
 Install layout (the release goes to `PreForm\`, the beta bundle to `PreForm-beta\`;
 the Burn bundle ignores `InstallFolder=`):
@@ -125,6 +126,27 @@ builtin with `WINEDLLOVERRIDES=dnsapi=n,b`.
 Proton's `dnsapi.dll` (`make regen`). The export list matches across Proton Hotfix,
 Experimental and GE-Proton10-25.
 
+### Connecting to a discovered printer
+
+Discovery gives PreForm only the instance name. To connect, PreForm sends an mDNS A query
+for `<name>.local` through `DnsStartMulticastQuery`, then resolves the same name again
+with ws2_32's `getaddrinfo` and opens TCP port 35 (`WINEDEBUG=+winsock` shows
+`getaddrinfo node "form4-sillyname.local"`). Windows resolves `.local` names over mDNS
+inside `getaddrinfo`. Wine passes the name to the host's `getaddrinfo`. umu and Lutris
+run Proton in the Steam Runtime container, whose `/etc/nsswitch.conf` is
+`hosts: files myhostname dns`, with no `nss-mdns`. The lookup fails with
+`WSATRY_AGAIN` (11002), and the printer is listed in the log but never connects.
+
+`resolve.c` closes that gap. The first `DnsStartMulticastQuery` call walks the import
+table of every loaded module and points each slot that holds ws2_32's `getaddrinfo` at
+`hook_getaddrinfo`. PreForm browses before it resolves, and by then the modules that
+import `getaddrinfo` (`PreForm.exe` and `Qt6Network.dll`, among others) are loaded and
+bound.
+For a `.local` name (IPv4 or unspecified family) the hook runs a one-shot A query with the
+querier above, waits up to 2 seconds, and calls the real `getaddrinfo` with the address as
+a numeric host. The result is allocated by ws2_32, so `freeaddrinfo` is unchanged. Other
+names, and `.local` names without an mDNS answer, go to the real `getaddrinfo`.
+
 ### Testing without a printer
 
 ```sh
@@ -134,6 +156,23 @@ avahi-publish -s Form4-FakeTest _formlabs_formule._tcp 35 "machine=Form 4"
 PreForm's log (`%LOCALAPPDATA%\Formlabs\PreForm\Logs\log.txt`) then shows
 `MdnsBrowser::Impl: service added: "Form4-FakeTest"`. Without the working shim it shows
 `DnsStartMulticastQuery failed with status 120`.
+
+For the connection, run a printer simulator that speaks the printer protocol on TCP 35,
+for example `sim/printer-sim.py` from
+[mkebiclioglu/preform-linux](https://github.com/mkebiclioglu/preform-linux), and publish
+its address too (port 35 is privileged; `sysctl net.ipv4.ip_unprivileged_port_start=35`
+lets a normal user bind it):
+
+```sh
+python3 printer-sim.py --bind 192.0.2.10 --serial Form4-FakeTest --compat mirror
+avahi-publish -a -R Form4-FakeTest.local 192.0.2.10
+```
+
+The printer then appears in PreForm's printer list as "Ready to print".
+
+`make test` checks the resolver alone: it publishes a temporary `.local` name with
+`avahi-publish`, and runs `tests/resolve-local.exe` in the `install.sh` prefix. It needs
+an install and `avahi-tools`.
 
 ### Caveats
 
@@ -147,6 +186,41 @@ PreForm's log (`%LOCALAPPDATA%\Formlabs\PreForm\Logs\log.txt`) then shows
   Fedora's default zones allow mDNS; a stricter firewall needs it opened.
 - **Thunk table:** fixed at build time. If a future Proton adds `dnsapi` exports that
   PreForm or Qt start importing, run `make regen` and rebuild.
+
+## 3. The Formlabs updater blocks the next launch
+
+PreForm starts `C:\Program Files (x86)\Formlabs\Update\FormlabsUpdate.exe /c`, an
+out-of-process COM server. On Windows, COM ends the server some minutes after its client
+exits. Wine has no such cleanup, so the updater outlives PreForm, and with it the
+wineserver of the prefix. umu runs Proton with the `waitforexitandrun` verb, which waits
+for the previous wineserver to exit before it starts anything. The next launch therefore
+hangs with no window until the updater is killed.
+
+The `install.sh` launcher scans `/proc` before each launch. Processes of the prefix carry
+`STEAM_COMPAT_DATA_PATH=<prefix>` in their environment. If no `PreForm.exe` of the prefix
+runs, the launcher ends every `FormlabsUpdate.exe` of the prefix, and the old session
+exits.
+
+## 4. GNOME title bar
+
+Proton's `winex11.drv` gives no host decorations to any window when the window manager
+is Mutter (ValveSoftware/wine commit `20bf0d401d`, "HACK: winex11: Disable host window
+decorations with Mutter"). Wine then draws its own Windows-style caption. Upstream Wine
+has no such check, and there is no environment variable to turn it off.
+
+On GNOME (`XDG_CURRENT_DESKTOP` contains `GNOME`), `install.sh` hardlinks the newest
+GE-Proton into `~/.local/share/preform-on-linux/proton/<version>` and patches the copy's
+`winex11.so` with `tools/patch-winex11-decorations.py`. The script finds
+`get_mwm_decorations_for_style` and `X11DRV_HasWindowManager` in the ELF symbol table,
+and replaces the call that checks for `"Mutter"` with `xor eax, eax`. All other Mutter
+workarounds stay. The patched file is written as a new inode, so the original GE-Proton
+is never changed. The launcher then uses the copy as its default `PROTONPATH`.
+
+If any step fails (no GE-Proton, no `python3`, no hardlinks across file systems, or a
+`winex11.so` where the pattern is not found), the installer prints a warning and keeps
+plain GE-Proton. The copy stays on its GE-Proton version: to move to a newer one, run
+`PROTONPATH=GE-Proton preform` once (umu downloads it), then run `install.sh` again.
+The `ge-proton` CI workflow runs the patch script weekly against the newest GE-Proton.
 
 ## Other launch notes
 

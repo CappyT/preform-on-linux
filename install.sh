@@ -149,7 +149,9 @@ ulimit -Sv unlimited 2>/dev/null || ulimit -Sv "\$(ulimit -Hv)" 2>/dev/null || t
 for exe in "\$WINEPREFIX/drive_c/Program Files/Formlabs/"*/*/PreForm.exe; do
     [ -f "\$exe" ] || continue
     dir=\$(dirname "\$exe")
-    cmp -s '$ROOT/shims/dnsapi.dll' "\$dir/dnsapi.dll" || cp '$ROOT/shims/dnsapi.dll' "\$dir/"
+    # a new file, not a rewrite: an open PreForm has the old one mapped
+    cmp -s '$ROOT/shims/dnsapi.dll' "\$dir/dnsapi.dll" \
+        || { cp '$ROOT/shims/dnsapi.dll' "\$dir/dnsapi.dll.tmp" && mv -f "\$dir/dnsapi.dll.tmp" "\$dir/dnsapi.dll"; }
 done
 
 # PreForm starts the Formlabs updater (FormlabsUpdate.exe /c and /broker) a few minutes after

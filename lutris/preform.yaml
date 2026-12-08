@@ -1,4 +1,4 @@
-# Source and docs: https://github.com/vitaminmoo/preform-on-linux
+# Source and docs: https://github.com/CappyT/preform-on-linux
 name: PreForm
 game_slug: preform
 version: Release
@@ -10,9 +10,9 @@ script:
     - setup:
         url: https://downloads.formlabs.com/PreForm/Release/preform.exe
         filename: preform.exe
-    - icuuc: https://github.com/vitaminmoo/preform-on-linux/releases/download/v1.1.0/icuuc.dll
-    - dnsapi: https://github.com/vitaminmoo/preform-on-linux/releases/download/v1.1.0/dnsapi.dll
-    - art: https://github.com/vitaminmoo/preform-on-linux/releases/download/v1.1.0/preform-art.py
+    - icuuc: https://github.com/CappyT/preform-on-linux/releases/download/v1.2.0/icuuc.dll
+    - dnsapi: https://github.com/CappyT/preform-on-linux/releases/download/v1.2.0/dnsapi.dll
+    - art: https://github.com/CappyT/preform-on-linux/releases/download/v1.2.0/preform-art.py
 
   game:
     prefix: $GAMEDIR

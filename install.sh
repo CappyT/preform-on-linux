@@ -152,22 +152,26 @@ for exe in "\$WINEPREFIX/drive_c/Program Files/Formlabs/"*/*/PreForm.exe; do
     cmp -s '$ROOT/shims/dnsapi.dll' "\$dir/dnsapi.dll" || cp '$ROOT/shims/dnsapi.dll' "\$dir/"
 done
 
-# PreForm starts the Formlabs updater as a COM server. Windows ends it after PreForm exits;
-# Wine never does, and Proton waits for the previous session to end before it starts a new
-# one, so the next launch would hang. End the updater when no PreForm.exe of this prefix runs.
-updaters=() preform=0
+# PreForm starts the Formlabs updater (FormlabsUpdate.exe /c and /broker) a few minutes after
+# it opens. Under Proton both keep running after PreForm exits, so the prefix's session never
+# ends, and umu waits for it before it starts PreForm again. End them when nothing else of
+# this prefix runs. An update in progress (another updater mode, or msiexec) is left alone.
+compat=\$(realpath -m -- "\$WINEPREFIX")
+idle=() preform=0 busy=0
 for env in /proc/[0-9]*/environ; do
-    # 2>/dev/null comes first: other users' environ files can't be opened
-    tr '\0' '\n' 2>/dev/null < "\$env" | grep -qxF "STEAM_COMPAT_DATA_PATH=\$WINEPREFIX" || continue
+    # umu passes the resolved prefix path; other users' environ files can't be opened
+    grep -qzxF "STEAM_COMPAT_DATA_PATH=\$compat" "\$env" 2>/dev/null || continue
     pid=\${env#/proc/}
     pid=\${pid%/environ}
-    case "\$(tr '\0' ' ' 2>/dev/null < "/proc/\$pid/cmdline")" in
+    # -s: Wine pads the command line with NULs, which become one trailing space
+    case "\$(tr -s '\0' ' ' 2>/dev/null < "/proc/\$pid/cmdline")" in
         *PreForm.exe*) preform=1 ;;
-        *FormlabsUpdate.exe*) updaters+=("\$pid") ;;
+        *'FormlabsUpdate.exe /c '|*'FormlabsUpdate.exe /broker ') idle+=("\$pid") ;;
+        *FormlabsUpdate.exe*|*msiexec.exe*) busy=1 ;;
     esac
 done
-if [ "\$preform" = 0 ] && [ \${#updaters[@]} -gt 0 ]; then
-    kill "\${updaters[@]}" 2>/dev/null || true
+if [ "\$preform" = 0 ] && [ "\$busy" = 0 ] && [ \${#idle[@]} -gt 0 ]; then
+    kill "\${idle[@]}" 2>/dev/null || true
 fi
 # With PreForm open, join its session instead of waiting for it to end: PreFormLauncher
 # then hands the files to the open window

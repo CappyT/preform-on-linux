@@ -106,6 +106,23 @@ for exe in "\$WINEPREFIX/drive_c/Program Files/Formlabs/"*/*/PreForm.exe; do
     cmp -s '$ROOT/shims/dnsapi.dll' "\$dir/dnsapi.dll" || cp '$ROOT/shims/dnsapi.dll' "\$dir/"
 done
 
+# PreForm starts the Formlabs updater as a COM server. Windows ends it after PreForm exits;
+# Wine never does, and Proton waits for the previous session to end before it starts a new
+# one, so the next launch would hang. End the updater when no PreForm.exe of this prefix runs.
+updaters=() preform=0
+for env in /proc/[0-9]*/environ; do
+    tr '\0' '\n' < "\$env" 2>/dev/null | grep -qxF "STEAM_COMPAT_DATA_PATH=\$WINEPREFIX" || continue
+    pid=\${env#/proc/}
+    pid=\${pid%/environ}
+    case "\$(tr '\0' ' ' < "/proc/\$pid/cmdline" 2>/dev/null)" in
+        *PreForm.exe*) preform=1 ;;
+        *FormlabsUpdate.exe*) updaters+=("\$pid") ;;
+    esac
+done
+if [ "\$preform" = 0 ] && [ \${#updaters[@]} -gt 0 ]; then
+    kill "\${updaters[@]}" 2>/dev/null || true
+fi
+
 # Files passed in (e.g. from a file manager) need Windows paths; Z: is the root filesystem
 args=()
 for a in "\$@"; do

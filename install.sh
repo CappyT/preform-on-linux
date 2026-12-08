@@ -157,10 +157,11 @@ done
 # one, so the next launch would hang. End the updater when no PreForm.exe of this prefix runs.
 updaters=() preform=0
 for env in /proc/[0-9]*/environ; do
-    tr '\0' '\n' < "\$env" 2>/dev/null | grep -qxF "STEAM_COMPAT_DATA_PATH=\$WINEPREFIX" || continue
+    # 2>/dev/null comes first: other users' environ files can't be opened
+    tr '\0' '\n' 2>/dev/null < "\$env" | grep -qxF "STEAM_COMPAT_DATA_PATH=\$WINEPREFIX" || continue
     pid=\${env#/proc/}
     pid=\${pid%/environ}
-    case "\$(tr '\0' ' ' < "/proc/\$pid/cmdline" 2>/dev/null)" in
+    case "\$(tr '\0' ' ' 2>/dev/null < "/proc/\$pid/cmdline")" in
         *PreForm.exe*) preform=1 ;;
         *FormlabsUpdate.exe*) updaters+=("\$pid") ;;
     esac

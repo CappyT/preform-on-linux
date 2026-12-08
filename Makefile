@@ -8,7 +8,7 @@ all: $(OUT)/icuuc.dll $(OUT)/dnsapi.dll
 $(OUT)/icuuc.dll: shims/icuuc/stub.c shims/icuuc/icuuc.def | $(OUT)
 	$(CC) -shared -nostdlib -e DllMain -o $@ $^
 
-$(OUT)/dnsapi.dll: shims/dnsapi/proxy.c shims/dnsapi/mdns.c shims/dnsapi/thunks.S shims/dnsapi/dnsapi.def shims/dnsapi/exports.h | $(OUT)
+$(OUT)/dnsapi.dll: shims/dnsapi/proxy.c shims/dnsapi/mdns.c shims/dnsapi/resolve.c shims/dnsapi/thunks.S shims/dnsapi/dnsapi.def shims/dnsapi/exports.h | $(OUT)
 	$(CC) $(CFLAGS) -shared -static-libgcc -o $@ $(filter-out %.h,$^) -lws2_32 -liphlpapi
 
 $(OUT):

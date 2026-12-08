@@ -23,6 +23,7 @@
 #define RESEND_MAX_MS 60000
 
 extern HMODULE real_dnsapi;
+void install_getaddrinfo_hook(void); /* resolve.c */
 
 struct query {
     PMDNS_QUERY_CALLBACK callback;
@@ -377,6 +378,7 @@ __declspec(dllexport) DNS_STATUS WINAPI DnsStartMulticastQuery(PMDNS_QUERY_REQUE
 
     if (!req || !handle || req->Version != DNS_QUERY_REQUEST_VERSION1 || !req->Query || !req->pQueryCallback)
         return ERROR_INVALID_PARAMETER;
+    install_getaddrinfo_hook();
     if (!pDnsRecordSetCopyEx && !(pDnsRecordSetCopyEx = (void *)GetProcAddress(real_dnsapi, "DnsRecordSetCopyEx")))
         return ERROR_CALL_NOT_IMPLEMENTED;
     if (!(q = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*q)))) return ERROR_OUTOFMEMORY;

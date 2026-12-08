@@ -229,7 +229,8 @@ install() {
     fetch_shims
     umu=$(find_umu)
 
-    if [ -f "$app_dir/PreFormLauncher.exe" ]; then
+    # --setup always runs the given installer: on an existing install it changes the version
+    if [ -f "$app_dir/PreFormLauncher.exe" ] && [ -z "$setup_file" ]; then
         say "$name is already installed; refreshing shims, launcher and menu entry"
     else
         local setup="$ROOT/cache/preform$suffix.exe"

@@ -88,8 +88,13 @@ static INT WSAAPI hook_getaddrinfo(const char *node, const char *service, const 
 {
     char ip[INET_ADDRSTRLEN];
 
-    /* mDNS here is IPv4 only, like the querier */
-    if (node && is_local_name(node) && (!hints || hints->ai_family == AF_UNSPEC || hints->ai_family == AF_INET)
+    /*
+     * mDNS here is IPv4 only, like the querier. With AI_CANONNAME the canonical name comes
+     * back as the address, not the .local name.
+     */
+    if (node && is_local_name(node)
+        && (!hints || ((hints->ai_family == AF_UNSPEC || hints->ai_family == AF_INET)
+                       && !(hints->ai_flags & AI_NUMERICHOST)))
         && mdns_resolve(node, ip, sizeof(ip))) {
         ADDRINFOA h = { 0 };
         if (hints) h = *hints;

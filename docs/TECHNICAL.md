@@ -201,6 +201,12 @@ The `install.sh` launcher scans `/proc` before each launch. Processes of the pre
 runs, the launcher ends every `FormlabsUpdate.exe` of the prefix, and the old session
 exits.
 
+If `PreForm.exe` runs (for example, a file is opened from a file manager while PreForm is
+open), the launcher sets `PROTON_VERB=run`, so the new `PreFormLauncher.exe` joins the
+running session and hands the file to the open window. With the default verb the file
+would open only after PreForm is closed. The helper process of that launch stays until
+PreForm exits; it has no window.
+
 ## 4. GNOME title bar
 
 Proton's `winex11.drv` gives no host decorations to any window when the window manager

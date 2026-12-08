@@ -98,7 +98,8 @@ built by CI from the source in [`shims/`](shims). See
   self-updates, and a menu entry with PreForm's own icon (extracted from your copy;
   no Formlabs artwork is redistributed here).
 - The launcher ends the Formlabs updater left over from the last session. Under Wine it
-  never exits by itself, and Proton waits for it before it starts PreForm again.
+  never exits by itself, and Proton waits for it before it starts PreForm again. When
+  PreForm is already open, files you open go to the open window.
 - On GNOME, uses a patched copy of GE-Proton so GNOME draws PreForm's title bar instead of
   Wine's Windows-style one.
 

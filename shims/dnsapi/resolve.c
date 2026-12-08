@@ -23,6 +23,7 @@
 #define MAX_MODULES 1024
 
 extern HMODULE real_dnsapi;
+DNS_STATUS mdns_start_query(PMDNS_QUERY_REQUEST req, PMDNS_QUERY_HANDLE handle, int oneshot); /* mdns.c */
 
 typedef INT (WSAAPI *getaddrinfo_fn)(const char *, const char *, const ADDRINFOA *, ADDRINFOA **);
 static getaddrinfo_fn real_getaddrinfo;
@@ -71,7 +72,7 @@ static int mdns_resolve(const char *name, char *ip, size_t ipsz)
     req.QueryType = DNS_TYPE_A;
     req.pQueryCallback = on_answer;
     req.pQueryContext = &a;
-    if (DnsStartMulticastQuery(&req, &handle) != ERROR_SUCCESS) {
+    if (mdns_start_query(&req, &handle, 1) != ERROR_SUCCESS) {
         CloseHandle(a.done);
         return 0;
     }

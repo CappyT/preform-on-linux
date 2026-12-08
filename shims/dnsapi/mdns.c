@@ -24,6 +24,7 @@
 
 extern HMODULE real_dnsapi;
 void install_getaddrinfo_hook(void); /* resolve.c */
+DNS_STATUS mdns_start_query(PMDNS_QUERY_REQUEST req, PMDNS_QUERY_HANDLE handle, int oneshot);
 
 struct query {
     PMDNS_QUERY_CALLBACK callback;
@@ -36,6 +37,7 @@ struct query {
     HANDLE thread, stop;
     DWORD tid;
     volatile LONG self_free; /* stopped from inside the callback: thread frees q */
+    int oneshot; /* legacy unicast query from an ephemeral port (RFC 6762 6.7) */
 };
 
 struct rr {
@@ -295,8 +297,12 @@ static DWORD WINAPI query_thread(void *arg)
 
     if (WSAStartup(MAKEWORD(2, 2), &wsa)) goto out;
 
-    /* full mDNS on 5353 if we can share it, else legacy unicast from an ephemeral port */
-    for (int attempt = 0; attempt < 2 && s == INVALID_SOCKET; attempt++) {
+    /*
+     * full mDNS on 5353 if we can share it, else legacy unicast from an ephemeral port.
+     * One-shot lookups go straight to legacy unicast: responders answer those at once, while
+     * a multicast answer is not repeated within a second (RFC 6762 6).
+     */
+    for (int attempt = q->oneshot; attempt < 2 && s == INVALID_SOCKET; attempt++) {
         if ((s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)) == INVALID_SOCKET) goto out;
         setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (char *)&one, sizeof(one));
         sa.sin_port = attempt ? 0 : htons(MDNS_PORT);
@@ -373,12 +379,18 @@ out:
 
 __declspec(dllexport) DNS_STATUS WINAPI DnsStartMulticastQuery(PMDNS_QUERY_REQUEST req, PMDNS_QUERY_HANDLE handle)
 {
-    struct query *q;
-    int n;
-
     if (!req || !handle || req->Version != DNS_QUERY_REQUEST_VERSION1 || !req->Query || !req->pQueryCallback)
         return ERROR_INVALID_PARAMETER;
     install_getaddrinfo_hook();
+    return mdns_start_query(req, handle, 0);
+}
+
+/* DnsStartMulticastQuery without the argument checks; oneshot is for resolve.c */
+DNS_STATUS mdns_start_query(PMDNS_QUERY_REQUEST req, PMDNS_QUERY_HANDLE handle, int oneshot)
+{
+    struct query *q;
+    int n;
+
     if (!pDnsRecordSetCopyEx && !(pDnsRecordSetCopyEx = (void *)GetProcAddress(real_dnsapi, "DnsRecordSetCopyEx")))
         return ERROR_CALL_NOT_IMPLEMENTED;
     if (!(q = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*q)))) return ERROR_OUTOFMEMORY;
@@ -395,6 +407,7 @@ __declspec(dllexport) DNS_STATUS WINAPI DnsStartMulticastQuery(PMDNS_QUERY_REQUE
     q->options = req->QueryOptions;
     q->ifindex = req->InterfaceIndex;
     q->type = req->QueryType;
+    q->oneshot = oneshot;
     q->handle = handle;
     memset(handle, 0, sizeof(*handle));
     lstrcpynW(handle->nameBuf, req->Query, DNS_MAX_NAME_BUFFER_LENGTH);

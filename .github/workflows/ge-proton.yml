@@ -1,0 +1,32 @@
+name: ge-proton
+
+# The GNOME title bar patch edits machine code in GE-Proton's winex11.so, so check it
+# against every new GE-Proton release.
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/patch-winex11-decorations.py, .github/workflows/ge-proton.yml]
+  pull_request:
+    paths: [tools/patch-winex11-decorations.py, .github/workflows/ge-proton.yml]
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Patch the newest GE-Proton's winex11.so
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(gh api repos/GloriousEggroll/proton-ge-custom/releases/latest \
+                --jq '.assets[] | select(.name | endswith("x86_64.tar.gz")) | .browser_download_url')
+          echo "GE-Proton: $url"
+          curl -fsSL "$url" | tar -xz --wildcards '*/files/lib/wine/x86_64-unix/winex11.so'
+          so=$(find . -path '*/x86_64-unix/winex11.so' | head -n1)
+          python3 tools/patch-winex11-decorations.py "$so" | tee out.txt
+          grep -q 'patched X11DRV_HasWindowManager' out.txt
+          # a second run must see the patch and change nothing
+          python3 tools/patch-winex11-decorations.py "$so" | grep -q 'already patched'

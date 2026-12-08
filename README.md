@@ -14,7 +14,9 @@ PreForm closes, GNOME's own title bar, and `--setup` for a downloaded installer.
 curl -fsSL https://github.com/CappyT/preform-on-linux/releases/latest/download/install.sh | bash
 ```
 
-PreForm then shows up in your application menu, and as a `preform` command.
+PreForm then shows up in your application menu, and as a `preform` command. The installer
+downloads the latest PreForm from formlabs.com, and turns off PreForm's data collection
+(analytics, diagnostics, model data); turn it on again with Help > Help Improve PreForm.
 
 Everything goes under `~/.local` and needs no root, so it works on immutable systems
 (Bazzite, SteamOS, Fedora Silverblue/Kinoite, ...) without layering packages. It needs
@@ -96,6 +98,9 @@ built by CI from the source in [`shims/`](shims). See
   another Proton).
 - Downloads PreForm from formlabs.com and runs its installer silently, in its own
   prefix under `~/.local/share/preform-on-linux/`.
+- In a new prefix, answers PreForm's data collection question with "no" for analytics,
+  diagnostics and model data, so PreForm starts without asking.
+  A prefix that already has an answer keeps it.
 - Adds the shims, a launcher that keeps `dnsapi.dll` in place across PreForm's
   self-updates, and a menu entry with PreForm's own icon (extracted from your copy;
   no Formlabs artwork is redistributed here).

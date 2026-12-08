@@ -244,6 +244,21 @@ plain GE-Proton. The copy stays on its GE-Proton version: to move to a newer one
 `PROTONPATH=GE-Proton preform` once (umu downloads it), then run `install.sh` again.
 The `ge-proton` CI workflow runs the patch script weekly against the newest GE-Proton.
 
+## 5. Data collection
+
+At first start PreForm asks whether it may collect analytics, diagnostics and model data.
+It keeps the answer in `HKCU\Software\Formlabs\PreForm\DataCollectionConsent\<Analytics|Diagnostics|Models>`,
+value `currentConsentStatus` (`refused` after a "no"). Analytics go to
+`telemetry.formlabs.com` (a RudderStack endpoint), diagnostics to Sentry
+(`*.ingest.sentry.io`).
+
+`install.sh` imports `currentConsentStatus=refused` for all three with `reg.exe import`,
+right after the PreForm installer runs, when `user.reg` has no `DataCollectionConsent` key
+yet. PreForm then skips the question. In a 4-minute test session from a new prefix it
+resolved `featureflags.formlabs.com` and no telemetry or Sentry host
+(`WINEDEBUG=+winsock`). PreForm still writes `Logged to Rudderstack: <event>` lines to its
+own log; they don't mean the event was sent. Help > Help Improve PreForm changes the answer.
+
 ## Other launch notes
 
 - `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox`: Chromium's sandbox doesn't work under Wine.

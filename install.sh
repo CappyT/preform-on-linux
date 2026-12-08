@@ -102,8 +102,9 @@ native_decorations() {
     case "${XDG_CURRENT_DESKTOP:-}" in *GNOME*) ;; *) return 0 ;; esac
     local src name dst
     # umu keeps the GE-Proton it downloads in either folder; take the newest version
-    src=$(find "$DATA/Steam/compatibilitytools.d" "$DATA/umu/compatibilitytools" -maxdepth 1 -type d \
-              -name 'GE-Proton*' 2>/dev/null | awk -F/ '{ print $NF "\t" $0 }' | sort -V | tail -n1 | cut -f2-)
+    # (find fails when one folder doesn't exist; with pipefail that would end the script)
+    src=$({ find "$DATA/Steam/compatibilitytools.d" "$DATA/umu/compatibilitytools" -maxdepth 1 -type d \
+                -name 'GE-Proton*' 2>/dev/null || true; } | awk -F/ '{ print $NF "\t" $0 }' | sort -V | tail -n1 | cut -f2-)
     [ -n "$src" ] || { echo "warning: no GE-Proton found; keeping Wine's title bar" >&2; return 0; }
     name=$(basename "$src")
     dst="$ROOT/proton/$name"

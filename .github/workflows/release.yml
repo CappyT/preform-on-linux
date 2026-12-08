@@ -7,7 +7,15 @@ on:
   pull_request:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck install.sh tests/resolve-local.sh
+      - run: python3 -m py_compile tools/*.py lutris/*.py
+
   build:
+    needs: lint
     runs-on: ubuntu-latest
     # Fedora's mingw-w64 headers have the MDNS_QUERY_* types
     container: fedora:44
@@ -16,7 +24,8 @@ jobs:
     steps:
       - run: dnf install -y --setopt=install_weak_deps=False git make mingw64-gcc gh
       - uses: actions/checkout@v5
-      - run: make
+      # the test needs a Proton prefix and avahi, so CI only builds it
+      - run: make all build/resolve-local.exe
       - uses: actions/upload-artifact@v5
         with:
           name: shims
@@ -27,4 +36,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          gh release create "$GITHUB_REF_NAME" build/icuuc.dll build/dnsapi.dll install.sh lutris/*.yaml lutris/preform-art.py --generate-notes
+          gh release create "$GITHUB_REF_NAME" build/icuuc.dll build/dnsapi.dll install.sh \
+            lutris/*.yaml lutris/preform-art.py tools/patch-winex11-decorations.py --generate-notes

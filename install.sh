@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install Formlabs PreForm on Linux under Proton, with a menu entry and a `preform` command.
 #
-#   curl -fsSL https://github.com/vitaminmoo/preform-on-linux/releases/latest/download/install.sh | bash
+#   curl -fsSL https://github.com/CappyT/preform-on-linux/releases/latest/download/install.sh | bash
 #   ... | bash -s -- --beta          public beta instead of the release
 #   ... | bash -s -- --setup FILE    install from a downloaded PreForm_x.y.z.exe
 #   ... | bash -s -- --uninstall     remove it again (add --beta for the beta)
@@ -11,7 +11,7 @@
 # PREFORM_SHIMS_DIR uses local shim files instead of downloading the release.
 set -euo pipefail
 
-REPO_URL=https://github.com/vitaminmoo/preform-on-linux
+REPO_URL=https://github.com/CappyT/preform-on-linux
 SHIMS_URL="${PREFORM_SHIMS_URL:-$REPO_URL/releases/latest/download}"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 ROOT="$DATA/preform-on-linux"

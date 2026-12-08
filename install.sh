@@ -167,6 +167,11 @@ done
 if [ "\$preform" = 0 ] && [ \${#updaters[@]} -gt 0 ]; then
     kill "\${updaters[@]}" 2>/dev/null || true
 fi
+# With PreForm open, join its session instead of waiting for it to end: PreFormLauncher
+# then hands the files to the open window
+if [ "\$preform" = 1 ]; then
+    export PROTON_VERB="\${PROTON_VERB:-run}"
+fi
 
 # Files passed in (e.g. from a file manager) need Windows paths; Z: is the root filesystem
 args=()

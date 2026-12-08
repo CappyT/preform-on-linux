@@ -4,7 +4,8 @@
  *   resolve-local.exe <name.local> <expected IPv4>
  *
  * Starts and stops an mDNS browse the way PreForm does (that installs the hook), then
- * resolves the name with getaddrinfo. Exit 0 when the expected address comes back.
+ * resolves the name with getaddrinfo twice. Exit 0 when both lookups return the expected
+ * address, the second in under 100 ms, and the other checks below pass.
  */
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -23,7 +24,7 @@ int main(int argc, char **argv)
     MDNS_QUERY_HANDLE handle;
     struct addrinfo hints = { 0 }, *res, *p;
     WSADATA wsa;
-    int rc, ok = 0;
+    int rc, ok;
 
     if (argc != 3) {
         fprintf(stderr, "usage: %s <name.local> <expected IPv4>\n", argv[0]);
@@ -41,16 +42,34 @@ int main(int argc, char **argv)
 
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    rc = getaddrinfo(argv[1], "35", &hints, &res);
-    printf("getaddrinfo(%s) = %d\n", argv[1], rc);
-    for (p = rc ? NULL : res; p; p = p->ai_next) {
-        char buf[INET6_ADDRSTRLEN] = "";
-        if (p->ai_family == AF_INET)
-            inet_ntop(AF_INET, &((struct sockaddr_in *)p->ai_addr)->sin_addr, buf, sizeof(buf));
-        printf("  %s\n", buf);
-        if (!strcmp(buf, argv[2])) ok = 1;
+    ok = 1;
+    for (int round = 0; round < 2; round++) {
+        DWORD start = GetTickCount(), ms;
+        int found = 0;
+        rc = getaddrinfo(argv[1], "35", &hints, &res);
+        ms = GetTickCount() - start;
+        printf("getaddrinfo(%s) = %d in %lu ms\n", argv[1], rc, ms);
+        for (p = rc ? NULL : res; p; p = p->ai_next) {
+            char buf[INET6_ADDRSTRLEN] = "";
+            if (p->ai_family == AF_INET)
+                inet_ntop(AF_INET, &((struct sockaddr_in *)p->ai_addr)->sin_addr, buf, sizeof(buf));
+            printf("  %s\n", buf);
+            if (!strcmp(buf, argv[2])) found = 1;
+        }
+        if (!rc) freeaddrinfo(res);
+        /* a repeated lookup must not wait for the responder's one-second multicast limit */
+        if (!found || (round == 1 && ms >= 100)) ok = 0;
     }
-    if (!rc) freeaddrinfo(res);
+
+    /* AI_NUMERICHOST: no lookup at all, as without the hook */
+    hints.ai_flags = AI_NUMERICHOST;
+    rc = getaddrinfo(argv[1], "35", &hints, &res);
+    printf("getaddrinfo(%s, AI_NUMERICHOST) = %d\n", argv[1], rc);
+    if (!rc) {
+        ok = 0;
+        freeaddrinfo(res);
+    }
+    hints.ai_flags = 0;
 
     /* names outside .local must still reach the real resolver */
     rc = getaddrinfo("localhost", "35", &hints, &res);

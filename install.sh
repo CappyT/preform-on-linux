@@ -2,8 +2,9 @@
 # Install Formlabs PreForm on Linux under Proton, with a menu entry and a `preform` command.
 #
 #   curl -fsSL https://github.com/vitaminmoo/preform-on-linux/releases/latest/download/install.sh | bash
-#   ... | bash -s -- --beta        public beta instead of the release
-#   ... | bash -s -- --uninstall   remove it again (add --beta for the beta)
+#   ... | bash -s -- --beta          public beta instead of the release
+#   ... | bash -s -- --setup FILE    install from a downloaded PreForm_x.y.z.exe
+#   ... | bash -s -- --uninstall     remove it again (add --beta for the beta)
 #
 # Run it again to update the shims, the launcher and (on GNOME) the patched Proton copy.
 # Environment: PROTONPATH picks the Proton build (default: latest GE-Proton, via umu).
@@ -17,13 +18,20 @@ ROOT="$DATA/preform-on-linux"
 
 channel=release
 action=install
-for arg in "$@"; do
-    case "$arg" in
+setup_file=""
+while [ $# -gt 0 ]; do
+    case "$1" in
         --beta) channel=beta ;;
         --uninstall) action=uninstall ;;
-        -h|--help) sed -n '2,10s/^# \{0,1\}//p' "$0" 2>/dev/null || true; exit 0 ;;
-        *) echo "unknown option: $arg" >&2; exit 1 ;;
+        --setup)
+            [ $# -ge 2 ] || { echo "--setup needs a file" >&2; exit 1; }
+            setup_file=$(realpath -- "$2")
+            [ -f "$setup_file" ] || { echo "no such file: $2" >&2; exit 1; }
+            shift ;;
+        -h|--help) sed -n '2,11s/^# \{0,1\}//p' "$0" 2>/dev/null || true; exit 0 ;;
+        *) echo "unknown option: $1" >&2; exit 1 ;;
     esac
+    shift
 done
 
 if [ "$channel" = beta ]; then
@@ -207,14 +215,19 @@ install() {
     if [ -f "$app_dir/PreFormLauncher.exe" ]; then
         say "$name is already installed; refreshing shims, launcher and menu entry"
     else
-        say "Downloading $name from formlabs.com"
-        mkdir -p "$ROOT/cache"
-        curl -fL --progress-bar -o "$ROOT/cache/preform$suffix.exe" "$setup_url"
+        local setup="$ROOT/cache/preform$suffix.exe"
+        if [ -n "$setup_file" ]; then
+            setup="$setup_file"
+        else
+            say "Downloading $name from formlabs.com"
+            mkdir -p "$ROOT/cache"
+            curl -fL --progress-bar -o "$setup" "$setup_url"
+        fi
         say "Running the PreForm installer under Proton (first run also downloads Proton)"
         WINEPREFIX="$prefix" GAMEID="$gameid" STORE=none PROTONPATH="${PROTONPATH:-GE-Proton}" \
             WINEDLLOVERRIDES="winemenubuilder.exe=d" \
-            "$umu" "$ROOT/cache/preform$suffix.exe" /quiet /norestart
-        rm -f "$ROOT/cache/preform$suffix.exe"
+            "$umu" "$setup" /quiet /norestart
+        [ -n "$setup_file" ] || rm -f "$setup"
         [ -f "$app_dir/PreFormLauncher.exe" ] || die "the PreForm installer didn't produce $app_dir"
     fi
 

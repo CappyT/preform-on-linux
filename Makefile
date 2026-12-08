@@ -11,6 +11,13 @@ $(OUT)/icuuc.dll: shims/icuuc/stub.c shims/icuuc/icuuc.def | $(OUT)
 $(OUT)/dnsapi.dll: shims/dnsapi/proxy.c shims/dnsapi/mdns.c shims/dnsapi/resolve.c shims/dnsapi/thunks.S shims/dnsapi/dnsapi.def shims/dnsapi/exports.h | $(OUT)
 	$(CC) $(CFLAGS) -shared -static-libgcc -o $@ $(filter-out %.h,$^) -lws2_32 -liphlpapi
 
+# Check for the .local getaddrinfo hook: needs avahi-publish and an install.sh install
+$(OUT)/resolve-local.exe: tests/resolve-local.c | $(OUT)
+	$(CC) $(CFLAGS) -o $@ $^ -ldnsapi -lws2_32
+
+test: all $(OUT)/resolve-local.exe
+	tests/resolve-local.sh
+
 $(OUT):
 	mkdir -p $@
 
@@ -23,4 +30,4 @@ regen:
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all regen clean
+.PHONY: all test regen clean

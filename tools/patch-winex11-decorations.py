@@ -67,7 +67,10 @@ def main(path):
         # lea disp32(%rip),%rdi -> the string argument of the call
         if code[i:i + 3] == b"\x48\x8d\x3d":
             disp, = struct.unpack_from("<i", code, i + 3)
-            target = file_offset(elf, func + i + 7 + disp)
+            try:
+                target = file_offset(elf, func + i + 7 + disp)
+            except ValueError:  # the bytes only looked like that instruction
+                continue
             if elf[target:target + 7] == b"Mutter\0":
                 lea = i
         if lea is None or i <= lea:

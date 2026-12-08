@@ -142,10 +142,22 @@ table of every loaded module and points each slot that holds ws2_32's `getaddrin
 `hook_getaddrinfo`. PreForm browses before it resolves, and by then the modules that
 import `getaddrinfo` (`PreForm.exe` and `Qt6Network.dll`, among others) are loaded and
 bound.
-For a `.local` name (IPv4 or unspecified family) the hook runs a one-shot A query with the
-querier above, waits up to 2 seconds, and calls the real `getaddrinfo` with the address as
-a numeric host. The result is allocated by ws2_32, so `freeaddrinfo` is unchanged. Other
-names, and `.local` names without an mDNS answer, go to the real `getaddrinfo`.
+For a `.local` name (IPv4 or unspecified family, no `AI_NUMERICHOST`) the hook runs a
+one-shot A query with the querier above, waits up to 2 seconds, and calls the real
+`getaddrinfo` with the address as a numeric host. The result is allocated by ws2_32, so
+`freeaddrinfo` is unchanged. Other names, and `.local` names without an mDNS answer, go to
+the real `getaddrinfo`. With `AI_CANONNAME`, `ai_canonname` is the address, not the name.
+
+The one-shot query is sent from an ephemeral port, so the responder answers it by unicast
+at once (RFC 6762 §6.7). A query from port 5353 gets a multicast answer, and a responder
+does not repeat a multicast answer within one second, which made repeated lookups of the
+same printer take up to a second.
+
+Only modules loaded at the first `DnsStartMulticastQuery` are patched. In PreForm 3.65.2,
+`PreForm.exe`, `Qt6Network.dll` and `Qt6WebEngineCore.dll` import `getaddrinfo`; all three
+are static dependencies of `PreForm.exe`, and none delay-loads ws2_32. A future PreForm that
+resolves names from a module loaded later, or through `GetProcAddress`, would bypass the
+hook; `WINEDEBUG=+winsock` and the symptom in the README's troubleshooting table show it.
 
 ### Testing without a printer
 
@@ -189,23 +201,27 @@ an install and `avahi-tools`.
 
 ## 3. The Formlabs updater blocks the next launch
 
-PreForm starts `C:\Program Files (x86)\Formlabs\Update\FormlabsUpdate.exe /c`, an
-out-of-process COM server. On Windows, COM ends the server some minutes after its client
-exits. Wine has no such cleanup, so the updater outlives PreForm, and with it the
-wineserver of the prefix. umu runs Proton with the `waitforexitandrun` verb, which waits
-for the previous wineserver to exit before it starts anything. The next launch therefore
-hangs with no window until the updater is killed.
+The PreForm bundle also installs the Formlabs updater (`OmahaUpdater_setup.msi`). About two
+minutes after PreForm starts, `C:\Program Files (x86)\Formlabs\Update\FormlabsUpdate.exe /c`
+starts, and later `FormlabsUpdate.exe /broker`. Under Proton both keep running after
+PreForm exits (seen alive for more than 10 minutes, until ended), so the wineserver of the
+prefix stays up.
+umu runs Proton with the `waitforexitandrun` verb, which waits for the previous wineserver
+to exit before it starts anything. The next launch therefore hangs with no window until
+the updater is ended.
 
 The `install.sh` launcher scans `/proc` before each launch. Processes of the prefix carry
-`STEAM_COMPAT_DATA_PATH=<prefix>` in their environment. If no `PreForm.exe` of the prefix
-runs, the launcher ends every `FormlabsUpdate.exe` of the prefix, and the old session
-exits.
+`STEAM_COMPAT_DATA_PATH=<prefix>` in their environment, with the path resolved by umu.
+If no `PreForm.exe` of the prefix runs, the launcher ends that prefix's
+`FormlabsUpdate.exe /c` and `/broker`, and the old session exits. If an update is in
+progress (any other `FormlabsUpdate.exe` mode, or `msiexec.exe`), it ends nothing, and the
+launch waits for the update.
 
 If `PreForm.exe` runs (for example, a file is opened from a file manager while PreForm is
-open), the launcher sets `PROTON_VERB=run`, so the new `PreFormLauncher.exe` joins the
-running session and hands the file to the open window. With the default verb the file
-would open only after PreForm is closed. The helper process of that launch stays until
-PreForm exits; it has no window.
+open), the launcher sets `PROTON_VERB=run` and the Proton of the running wineserver, so
+the new `PreFormLauncher.exe` joins the session and hands the file to the open window.
+With the default verb the file would open only after PreForm is closed. The helper process
+of that launch stays until PreForm exits; it has no window.
 
 ## 4. GNOME title bar
 

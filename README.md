@@ -28,6 +28,8 @@ To install a specific PreForm version, for example one you downloaded from forml
 bash install.sh --setup ~/Downloads/PreForm_3.65.2.676.exe
 ```
 
+On an existing install, `--setup` runs that installer again, over the current version.
+
 ### Beta
 
 To install the [public beta](https://downloads.formlabs.com/PreForm/Beta/preform.exe)
@@ -154,7 +156,7 @@ PreForm's log is at
 | Log says `DnsStartMulticastQuery failed with status 120` | An old copy of the shim that only stubs discovery. Update `dnsapi.dll`. |
 | No printers found | Check the printer is visible to Linux: `avahi-browse -rt _formlabs_formule._tcp`. If it is, check your firewall allows UDP 5353 (mDNS). |
 | Log shows `service added: "<printer>"`, but the printer never shows up as connected | An older `dnsapi.dll` without the `.local` resolver. Run the install command again. To connect without mDNS, use **Add printer** and its IP address. |
-| Second start does nothing after PreForm was closed | A leftover `FormlabsUpdate.exe` holds the old Proton session. The `install.sh` launcher ends it; with your own launcher, run `pkill -f FormlabsUpdate.exe` or `wineserver -k`. |
+| Second start does nothing after PreForm was closed | A leftover `FormlabsUpdate.exe` holds the old Proton session. The `install.sh` launcher ends it; with your own launcher, end that prefix's session with Proton's `wineserver -k` (and `WINEPREFIX` set to the prefix). |
 | Windows-style title bar on GNOME | `PROTONPATH` was set when `install.sh` ran, or the patch failed (the installer printed a warning). See [docs/TECHNICAL.md](docs/TECHNICAL.md#4-gnome-title-bar). |
 | `out of memory ... size 800000000`, then a breakpoint | An address-space limit (`ulimit -v`). Qt WebEngine reserves about 32 GiB; run without the limit. |
 | Blank or crashing web views | `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox` not set. |

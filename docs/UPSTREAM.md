@@ -11,7 +11,7 @@ and some of them from Formlabs' side with a small change.
 | `DnsStartMulticastQuery`/`DnsStopMulticastQuery` missing | Wine `dlls/dnsapi` | Wine 11.13+ has stubs that return success ([MR 11307](https://gitlab.winehq.org/wine/wine/-/merge_requests/11307), filed for PreForm). Proton 11 doesn't have them yet. `shims/dnsapi/mdns.c` is a working implementation that could replace those stubs. |
 | Chromium sandbox | Qt WebEngine under Wine | Known; `--no-sandbox` is the standard workaround. |
 | `getaddrinfo` can't resolve `.local` names | Steam Runtime container (no `nss-mdns`), or Wine `dlls/ws2_32` (Windows resolves `.local` over mDNS itself) | Not filed. `shims/dnsapi/resolve.c` hooks it. Running Proton outside the container, on a host with `nss-mdns`, also works. |
-| Out-of-process COM servers never exit after their client | Wine `dlls/ole32`/`rpcss` (no ping-based garbage collection) | Not filed. The `install.sh` launcher ends the Formlabs updater instead. |
+| The Formlabs updater (`FormlabsUpdate.exe /c`, `/broker`) keeps the prefix's session alive after PreForm exits, and umu's `waitforexitandrun` then waits for it | Formlabs updater under Wine (why it does not exit is not investigated) | Not filed. The `install.sh` launcher ends the idle updater before each launch. |
 | No host title bar under GNOME | Proton `dlls/winex11.drv` ("HACK: winex11: Disable host window decorations with Mutter") | By design for games. `tools/patch-winex11-decorations.py` patches a copy of GE-Proton. |
 
 Once Proton ships `icuuc.dll` and a working `DnsStartMulticastQuery`, PreForm runs on

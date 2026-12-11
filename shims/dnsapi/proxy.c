@@ -11,6 +11,8 @@ void *real[NUM_THUNKS];
 /* DnsStartMulticastQuery and DnsStopMulticastQuery live in mdns.c */
 HMODULE real_dnsapi;
 
+void start_window_restore(void); /* window.c */
+
 BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, void *p)
 {
     if (reason == DLL_PROCESS_ATTACH) {
@@ -20,6 +22,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD reason, void *p)
         lstrcatW(path, L"\\dnsapi.dll");
         if (!(m = real_dnsapi = LoadLibraryW(path))) return FALSE;
         for (int i = 0; i < NUM_THUNKS; i++) real[i] = (void *)GetProcAddress(m, names[i]);
+        start_window_restore();
     }
     return TRUE;
 }

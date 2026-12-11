@@ -291,6 +291,25 @@ own defaults. When a session of the prefix runs, the import joins it with
 `PROTON_VERB=run` and the session's Proton, like the launcher: with the default verb it
 would wait for the session to end.
 
+## 8. Window size
+
+PreForm keeps the main window's client geometry in
+`HKCU\Software\Formlabs\PreForm\UI.MainWindowRegistry`: `x`, `y`, `width`, `height`, and
+`visibility` (2 windowed, 4 maximized). `PreForm::UI::MainWindowRegistry` saves on every
+move and resize, and restores when the window first shows. Its save handlers already run
+while the window is created and its menu bar attached, so they replace `x`, `y` and
+`height` with the default 700x500 centered geometry before the restore. Only the width
+comes back: the window reopens 500 pixels high, centered. A maximized window restores
+correctly. Whether this also happens on Windows is not known.
+
+`shims/dnsapi/window.c` works around it. In `PreForm.exe` only, `DllMain` starts a thread
+that reads the saved values before the window exists. When the first top-level window with
+a menu bar shows (`EVENT_OBJECT_SHOW`), the thread moves it to the saved client geometry,
+with the current borders and menu bar added. It skips a maximized window and a geometry
+that is on no monitor. Tested on GNOME Wayland (Xwayland) with GE-Proton11-17 at 96 DPI:
+1600x977 at (200,123) and 1310x807 at (430,213) came back exactly, and a maximized window
+stayed maximized.
+
 ## Other launch notes
 
 - `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox`: Chromium's sandbox doesn't work under Wine.

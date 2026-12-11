@@ -84,7 +84,7 @@ PreForm is Windows/macOS only, but its Windows build runs under
 | Shim | Without it | What it does |
 |---|---|---|
 | `icuuc.dll` | Launcher exits silently: `Qt6Core.dll` can't find `icuuc.dll` | Forwards to the `icu.dll` Proton already ships, the way Windows' own `icuuc.dll` does. Only needed before GE-Proton 11, and on Valve's Proton, which still lacks it. |
-| `dnsapi.dll` | Crash at startup: `unimplemented function DNSAPI.dll.DnsStartMulticastQuery`; with a stub, no printers, or printers found but never connected | Proxies Wine's `dnsapi` and implements mDNS, so printers on your network show up. Also resolves `<printer>.local` names over mDNS in `getaddrinfo`, which the Steam Runtime container can't do, so PreForm can connect to them |
+| `dnsapi.dll` | Crash at startup: `unimplemented function DNSAPI.dll.DnsStartMulticastQuery`; with a stub, no printers, or printers found but never connected | Proxies Wine's `dnsapi` and implements mDNS, so printers on your network show up. Also resolves `<printer>.local` names over mDNS in `getaddrinfo`, which the Steam Runtime container can't do, so PreForm can connect to them. Also reapplies the window size and position that PreForm saves but loses at startup |
 
 Prebuilt shims are on the [releases page](https://github.com/CappyT/preform-on-linux/releases),
 built by CI from the source in [`shims/`](shims). See
@@ -166,6 +166,7 @@ PreForm's log is at
 | Log shows `service added: "<printer>"`, but the printer never shows up as connected | An older `dnsapi.dll` without the `.local` resolver. Run the install command again. To connect without mDNS, use **Add printer** and its IP address. |
 | Second start does nothing after PreForm was closed | A leftover `FormlabsUpdate.exe` holds the old Proton session. The `install.sh` launcher ends it; with your own launcher, end that prefix's session with Proton's `wineserver -k` (and `WINEPREFIX` set to the prefix). |
 | **Sign in with browser**: the browser finds no app for the `preform://` link | An install from before the link handler. Run the install command again. |
+| PreForm reopens 500 pixels high, centered | An older `dnsapi.dll` without the window fix. Run the install command again. |
 | Windows-style title bar on GNOME | `PROTONPATH` was set when `install.sh` ran, or the patch failed (the installer printed a warning). See [docs/TECHNICAL.md](docs/TECHNICAL.md#4-gnome-title-bar). |
 | `out of memory ... size 800000000`, then a breakpoint | An address-space limit (`ulimit -v`). Qt WebEngine reserves about 32 GiB; run without the limit. |
 | Blank or crashing web views | `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox` not set. |
@@ -177,7 +178,7 @@ PreForm's log is at
 | [`install.sh`](install.sh) | The installer above |
 | [`lutris/`](lutris) | Alternative Lutris installers, and the icon/art generator `install.sh` also uses |
 | [`shims/icuuc`](shims/icuuc) | `icuuc.dll`: export forwarders to Proton's `icu.dll` |
-| [`shims/dnsapi`](shims/dnsapi) | `dnsapi.dll`: proxy for Wine's `dnsapi` with an mDNS querier (`mdns.c`) and the `.local` `getaddrinfo` hook (`resolve.c`) |
+| [`shims/dnsapi`](shims/dnsapi) | `dnsapi.dll`: proxy for Wine's `dnsapi` with an mDNS querier (`mdns.c`), the `.local` `getaddrinfo` hook (`resolve.c`) and the window geometry fix (`window.c`) |
 | [`tests/`](tests) | `make test`: checks the `.local` resolver in a Proton prefix |
 | [`tools/`](tools) | Regenerate the shims' export lists from a Proton install; the GNOME title bar patch for GE-Proton |
 | [`docs/TECHNICAL.md`](docs/TECHNICAL.md) | How PreForm uses these APIs, and how the shims work |

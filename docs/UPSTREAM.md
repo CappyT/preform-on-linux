@@ -12,6 +12,7 @@ and some of them from Formlabs' side with a small change.
 | Chromium sandbox | Qt WebEngine under Wine | Known; `--no-sandbox` is the standard workaround. |
 | `getaddrinfo` can't resolve `.local` names | Steam Runtime container (no `nss-mdns`), or Wine `dlls/ws2_32` (Windows resolves `.local` over mDNS itself) | Not filed. `shims/dnsapi/resolve.c` hooks it. Running Proton outside the container, on a host with `nss-mdns`, also works. |
 | The Formlabs updater (`FormlabsUpdate.exe /c`, `/broker`) keeps the prefix's session alive after PreForm exits, and umu's `waitforexitandrun` then waits for it | Formlabs updater under Wine (why it does not exit is not investigated) | Not filed. The `install.sh` launcher ends the idle updater before each launch. |
+| The window reopens 500 pixels high, centered: the saved `x`, `y` and `height` are overwritten before they are restored | PreForm (`PreForm::UI::MainWindowRegistry` saves while the window is created) | Not filed; not checked on Windows. `shims/dnsapi/window.c` reapplies the saved geometry. |
 | No host title bar under GNOME | Proton `dlls/winex11.drv` ("HACK: winex11: Disable host window decorations with Mutter") | By design for games. `tools/patch-winex11-decorations.py` patches a copy of GE-Proton. |
 
 Once Proton ships `icuuc.dll` and a working `DnsStartMulticastQuery`, PreForm runs on

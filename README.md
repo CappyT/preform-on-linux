@@ -109,6 +109,8 @@ built by CI from the source in [`shims/`](shims). See
   PreForm is already open, files you open go to the open window.
 - On GNOME, uses a patched copy of GE-Proton so GNOME draws PreForm's title bar instead of
   Wine's Windows-style one.
+- Registers the launcher for `preform://` links, so **Sign in with browser** returns to
+  PreForm.
 
 ## Install by hand
 
@@ -162,6 +164,7 @@ PreForm's log is at
 | No printers found | Check the printer is visible to Linux: `avahi-browse -rt _formlabs_formule._tcp`. If it is, check your firewall allows UDP 5353 (mDNS). |
 | Log shows `service added: "<printer>"`, but the printer never shows up as connected | An older `dnsapi.dll` without the `.local` resolver. Run the install command again. To connect without mDNS, use **Add printer** and its IP address. |
 | Second start does nothing after PreForm was closed | A leftover `FormlabsUpdate.exe` holds the old Proton session. The `install.sh` launcher ends it; with your own launcher, end that prefix's session with Proton's `wineserver -k` (and `WINEPREFIX` set to the prefix). |
+| **Sign in with browser**: the browser finds no app for the `preform://` link | An install from before the link handler. Run the install command again. |
 | Windows-style title bar on GNOME | `PROTONPATH` was set when `install.sh` ran, or the patch failed (the installer printed a warning). See [docs/TECHNICAL.md](docs/TECHNICAL.md#4-gnome-title-bar). |
 | `out of memory ... size 800000000`, then a breakpoint | An address-space limit (`ulimit -v`). Qt WebEngine reserves about 32 GiB; run without the limit. |
 | Blank or crashing web views | `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox` not set. |

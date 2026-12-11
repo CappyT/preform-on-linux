@@ -48,6 +48,7 @@ gameid="umu-preform${suffix//-/_}"
 launcher="$ROOT/bin/preform$suffix"
 bin_link="$HOME/.local/bin/preform$suffix"
 desktop="$DATA/applications/preform-on-linux$suffix.desktop"
+url_desktop="$DATA/applications/preform-on-linux$suffix-url.desktop"
 icon="$DATA/icons/hicolor/256x256/apps/preform-on-linux.png"
 app_dir="$prefix/drive_c/Program Files/Formlabs/$folder"
 
@@ -56,7 +57,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 uninstall() {
     say "Removing $name (prefix, settings and sign-in included)"
-    rm -rf "$prefix" "$launcher" "$desktop"
+    rm -rf "$prefix" "$launcher" "$desktop" "$url_desktop"
     [ -L "$bin_link" ] && rm -f "$bin_link"
     if [ ! -d "$ROOT/release" ] && [ ! -d "$ROOT/beta" ]; then
         rm -rf "$ROOT" "$icon"
@@ -216,6 +217,21 @@ Comment=Formlabs 3D print preparation (via Proton)
 Exec="$launcher" %F
 Icon=preform-on-linux
 Categories=Graphics;3DGraphics;Engineering;
+StartupWMClass=steam_app_${gameid#umu-}
+Terminal=false
+EOF
+    # The browser sign-in ends on a preform:// link. PreForm registers the scheme only in the
+    # prefix's registry, and winemenubuilder (off) would export it with a launcher that skips
+    # this one. Exec can't take both %F and %u, hence a second, hidden entry.
+    cat > "$url_desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$name
+Comment=Opens preform:// links in PreForm
+Exec="$launcher" %u
+Icon=preform-on-linux
+MimeType=x-scheme-handler/preform;
+NoDisplay=true
 StartupWMClass=steam_app_${gameid#umu-}
 Terminal=false
 EOF

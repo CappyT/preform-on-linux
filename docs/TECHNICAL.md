@@ -259,6 +259,22 @@ resolved `featureflags.formlabs.com` and no telemetry or Sentry host
 (`WINEDEBUG=+winsock`). PreForm still writes `Logged to Rudderstack: <event>` lines to its
 own log; they don't mean the event was sent. Help > Help Improve PreForm changes the answer.
 
+## 6. Sign-in with the browser
+
+**Sign in with browser** opens Formlabs' sign-in page in the host browser. The page ends on a
+`preform://login...` link. PreForm registers the `preform` scheme only in the prefix's
+registry, with `PreFormLauncher.exe "%1"` as its command. Wine's `winemenubuilder` would
+export that to the host, but the launcher turns `winemenubuilder` off (it adds duplicate
+menu entries), and an exported entry would skip the launcher.
+
+`install.sh` therefore writes a second, hidden desktop entry,
+`preform-on-linux[-beta]-url.desktop`, with `MimeType=x-scheme-handler/preform` and
+`Exec=<launcher> %u`. The main entry keeps `%F`: one `Exec` line can't take both. With
+PreForm open, the launcher joins its session (see section 3), and `PreFormLauncher.exe`
+hands the link to the open window. Tested with `gio open 'preform://login?probe=1'`: the
+open window answered "the sign-in URL is not valid". The beta was not tested; if it uses
+the same scheme, release and beta both claim it.
+
 ## Other launch notes
 
 - `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox`: Chromium's sandbox doesn't work under Wine.

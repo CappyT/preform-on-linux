@@ -275,6 +275,22 @@ hands the link to the open window. Tested with `gio open 'preform://login?probe=
 open window answered "the sign-in URL is not valid". The beta was not tested; if it uses
 the same scheme, release and beta both claim it.
 
+## 7. Menu font
+
+PreForm's menu bar is a native Win32 menu (QML `Qt.labs.platform` `MenuBar`), and
+`QT_QPA_PLATFORM=windows:menus=none` doesn't change it. Wine draws it with the prefix's
+`HKCU\Control Panel\Desktop\WindowMetrics\MenuFont`: Tahoma 8 pt by default, in an
+18-pixel bar.
+
+`install.sh` sets `MenuFont` to the desktop's UI font at 10 pt and `MenuHeight` to 22
+pixels, on every run. On GNOME the family comes from
+`org.gnome.desktop.interface font-name`, elsewhere from `fc-match sans-serif`. Wine finds
+the host's fonts through fontconfig, also inside the Steam Runtime container. `MenuFont`
+is a `LOGFONTW`; Wine reads a positive `lfHeight` as points, the same way it stores its
+own defaults. When a session of the prefix runs, the import joins it with
+`PROTON_VERB=run` and the session's Proton, like the launcher: with the default verb it
+would wait for the session to end.
+
 ## Other launch notes
 
 - `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox`: Chromium's sandbox doesn't work under Wine.

@@ -258,6 +258,63 @@ refuse_data_collection() {
     rm -f "$reg"
 }
 
+# PreForm's menus are native Win32 menus, which Wine draws in its default Tahoma 8 pt. Use the
+# desktop's UI font at 10 pt instead: Wine finds the host's fonts through fontconfig.
+menu_font() {
+    local family="" hex c i
+    case "${XDG_CURRENT_DESKTOP:-}" in
+        *GNOME*) family=$(gsettings get org.gnome.desktop.interface font-name 2>/dev/null || true) ;;
+    esac
+    if [ -z "$family" ] && command -v fc-match >/dev/null; then
+        family=$(fc-match -f '%{family[0]}' sans-serif 2>/dev/null || true)
+    fi
+    family=${family#\'}
+    family=${family%\'}
+    # gsettings gives "Adwaita Sans 11"
+    [[ $family =~ ^(.*[^\ ])\ +[0-9.]+$ ]] && family=${BASH_REMATCH[1]}
+    # LOGFONTW holds 31 UTF-16 characters; this builds them from ASCII only
+    local LC_ALL=C
+    if ! [[ $family =~ ^[\ -~]{1,31}$ ]]; then
+        echo "warning: no usable desktop font found; keeping Wine's menu font" >&2
+        return 0
+    fi
+    # LOGFONTW: lfHeight 10 (Wine reads a positive height as points), weight 400, DEFAULT_CHARSET
+    hex="0a,00,00,00,00,00,00,00,00,00,00,00,00,00,00,00,90,01,00,00,00,00,00,01,00,00,00,00"
+    for ((i = 0; i < 32; i++)); do
+        c=00
+        [ "$i" -lt "${#family}" ] && printf -v c '%02x' "'${family:i:1}"
+        hex+=",$c,00"
+    done
+    local reg="$ROOT/cache/menu-font.reg" verb=waitforexitandrun proton="${PROTONPATH:-$proton_default}" server
+    mkdir -p "$ROOT/cache"
+    printf 'REGEDIT4\r\n\r\n[HKEY_CURRENT_USER\\Control Panel\\Desktop\\WindowMetrics]\r\n"MenuFont"=hex:%s\r\n"MenuHeight"="22"\r\n' \
+        "$hex" > "$reg"
+    # PreForm, or the updater it leaves running, keeps the prefix's session open, and umu would
+    # wait for it to end. Join it instead, with its own Proton.
+    server=$(session_proton)
+    [ -z "$server" ] || verb=run proton="$server"
+    say "Setting the menu font to $family"
+    WINEPREFIX="$prefix" GAMEID="$gameid" STORE=none PROTONPATH="$proton" PROTON_VERB="$verb" \
+        "$umu" reg.exe import "Z:${reg//\//\\}"
+    rm -f "$reg"
+}
+
+# The Proton folder of the session that runs in the prefix, or nothing
+session_proton() {
+    local compat env pid exe
+    compat=$(realpath -m -- "$prefix")
+    for env in /proc/[0-9]*/environ; do
+        # umu passes the resolved prefix path; other users' environ files can't be opened
+        grep -qzxF "STEAM_COMPAT_DATA_PATH=$compat" "$env" 2>/dev/null || continue
+        pid=${env#/proc/}
+        pid=${pid%/environ}
+        exe=$(readlink "/proc/$pid/exe" 2>/dev/null) || continue
+        case "$exe" in
+            */files/bin/wineserver) echo "${exe%/files/bin/wineserver}"; return 0 ;;
+        esac
+    done
+}
+
 install() {
     for cmd in curl tar cmp realpath; do
         command -v "$cmd" >/dev/null || die "$cmd is required"
@@ -293,6 +350,7 @@ install() {
     sys32="$prefix/drive_c/windows/system32"
     [ -e "$sys32/icuuc.dll" ] || [ -L "$sys32/icuuc.dll" ] || cp "$ROOT/shims/icuuc.dll" "$sys32/"
     native_decorations
+    menu_font
     write_launcher
     write_desktop
 

@@ -111,6 +111,7 @@ built by CI from the source in [`shims/`](shims). See
   Wine's Windows-style one.
 - Registers the launcher for `preform://` links, so **Sign in with browser** returns to
   PreForm.
+- Sets the menu font to your desktop's UI font at 10 pt, instead of Wine's Tahoma 8 pt.
 
 ## Install by hand
 

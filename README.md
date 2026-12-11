@@ -170,6 +170,7 @@ PreForm's log is at
 | Windows-style title bar on GNOME | `PROTONPATH` was set when `install.sh` ran, or the patch failed (the installer printed a warning). See [docs/TECHNICAL.md](docs/TECHNICAL.md#4-gnome-title-bar). |
 | `out of memory ... size 800000000`, then a breakpoint | An address-space limit (`ulimit -v`). Qt WebEngine reserves about 32 GiB; run without the limit. |
 | Blank or crashing web views | `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox` not set. |
+| White splash screen while PreForm loads | Qt Quick's threaded render loop under Wine. The `install.sh` launcher sets `QSG_RENDER_LOOP=basic`; with your own launcher, set it there. If the 3D view feels slower with large models, try `QSG_RENDER_LOOP=threaded preform` and report it. |
 
 ## What's in this repo
 

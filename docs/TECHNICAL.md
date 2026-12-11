@@ -313,6 +313,12 @@ stayed maximized.
 ## Other launch notes
 
 - `QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox`: Chromium's sandbox doesn't work under Wine.
+- `QSG_RENDER_LOOP=basic`: PreForm shows its splash screen (a Qt Quick window) while the
+  GUI thread loads the main window, for about 4 seconds. With Qt Quick's default threaded
+  render loop, the splash stays white for that whole time under Wine (45 of 45 captures
+  white); with the basic loop it shows its content (34 of 35). The basic loop also renders
+  the main window, 3D view included, on the GUI thread; its effect with large models is
+  not measured. `QSG_RENDER_LOOP=threaded preform` restores Qt's default.
 - `QtWebEngineProcess` (V8) reserves about 32 GiB of address space. Under an address-space
   limit (`ulimit -v`) it fails with
   `err:virtual:allocate_virtual_memory out of memory ... size 800000000` and hits a
@@ -324,5 +330,6 @@ stayed maximized.
   WINEDEBUG=+loaddll,err ~/.local/share/preform-on-linux/bin/preform
   ```
 
-  It sets `WINEPREFIX`, `GAMEID`, `PROTONPATH`, the `dnsapi=n,b` override and
-  `QTWEBENGINE_CHROMIUM_FLAGS` itself, then runs `PreFormLauncher.exe` with `umu-run`.
+  It sets `WINEPREFIX`, `GAMEID`, `PROTONPATH`, the `dnsapi=n,b` override,
+  `QTWEBENGINE_CHROMIUM_FLAGS` and `QSG_RENDER_LOOP` itself, then runs
+  `PreFormLauncher.exe` with `umu-run`.

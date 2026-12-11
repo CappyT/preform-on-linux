@@ -143,6 +143,8 @@ export PROTONPATH="\${PROTONPATH:-$proton_default}"
 export WINEDLLOVERRIDES="dnsapi=n,b;winemenubuilder.exe=d\${WINEDLLOVERRIDES:+;\$WINEDLLOVERRIDES}"
 # Qt WebEngine's Chromium sandbox doesn't work under Wine
 export QTWEBENGINE_CHROMIUM_FLAGS="\${QTWEBENGINE_CHROMIUM_FLAGS:---no-sandbox}"
+# With Qt Quick's threaded render loop, the splash screen stays white under Wine while PreForm loads
+export QSG_RENDER_LOOP="\${QSG_RENDER_LOOP:-basic}"
 # Qt WebEngine reserves about 32 GiB of address space; lift a soft ulimit -v if there is one
 ulimit -Sv unlimited 2>/dev/null || ulimit -Sv "\$(ulimit -Hv)" 2>/dev/null || true
 

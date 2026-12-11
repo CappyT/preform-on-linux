@@ -70,5 +70,7 @@ script:
     env:
       # Qt WebEngine's Chromium sandbox doesn't work under Wine
       QTWEBENGINE_CHROMIUM_FLAGS: --no-sandbox
+      # With Qt Quick's threaded render loop, the splash screen stays white under Wine while PreForm loads
+      QSG_RENDER_LOOP: basic
     prelaunch_command: /bin/sh "$GAMEDIR/preform-on-linux/prelaunch.sh"
     prelaunch_wait: true

@@ -55,6 +55,17 @@ app_dir="$prefix/drive_c/Program Files/Formlabs/$folder"
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# A stale icon-theme.cache hides an icon added after it, so the menu entry shows a generic
+# one. Same refresh as xdg-icon-resource: bump the theme dir, rebuild a cache only if one exists.
+refresh_icons() {
+    local theme="$DATA/icons/hicolor"
+    [ -d "$theme" ] || return 0
+    touch "$theme"
+    if [ -f "$theme/icon-theme.cache" ] && command -v gtk-update-icon-cache >/dev/null; then
+        gtk-update-icon-cache -q -f -t "$theme" || true
+    fi
+}
+
 uninstall() {
     say "Removing $name (prefix, settings and sign-in included)"
     rm -rf "$prefix" "$launcher" "$desktop" "$url_desktop"
@@ -63,6 +74,7 @@ uninstall() {
         rm -rf "$ROOT" "$icon"
     fi
     command -v update-desktop-database >/dev/null && update-desktop-database -q "$DATA/applications" || true
+    refresh_icons
     say "Done. Proton builds downloaded by umu are left in place."
 }
 
@@ -238,6 +250,7 @@ StartupWMClass=steam_app_${gameid#umu-}
 Terminal=false
 EOF
     command -v update-desktop-database >/dev/null && update-desktop-database -q "$DATA/applications" || true
+    refresh_icons
 }
 
 # PreForm asks at first start whether it may send analytics, diagnostics and model data.
